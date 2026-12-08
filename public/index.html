@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tilak Archasi — Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #070c18;
+      --card: rgba(255, 255, 255, 0.06);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --gold: #fbbf24;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, #132240 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: 84px;
+    }
+    #snowCanvas { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+    .container { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 14px; }
+    .glass {
+      background: var(--card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .user-name { font-weight: 700; font-size: 16px; }
+    .user-level { font-size: 12px; color: var(--gold); }
+    .snow-pill {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      color: #7dd3fc;
+      white-space: nowrap;
+    }
+    .countdown {
+      text-align: center;
+      font-size: 13px;
+      color: #cbd5e1;
+      padding: 8px 12px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.22);
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .tree-stage {
+      position: relative;
+      height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .tree-svg { width: 240px; height: 270px; }
+    .ornament-node {
+      position: absolute;
+      font-size: 24px;
+      cursor: pointer;
+      user-select: none;
+      animation: sway 3s ease-in-out infinite;
+    }
+    @keyframes sway { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin-top: 8px; }
+    .stat-box { background: rgba(255,255,255,0.04); border-radius: 12px; padding: 8px 4px; }
+    .stat-val { font-size: 17px; font-weight: 700; color: var(--gold); }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+    .btn {
+      width: 100%; border: none; border-radius: 14px; padding: 12px 14px;
+      font-size: 14px; font-weight: 600; cursor: pointer; color: #fff;
+      background: linear-gradient(135deg, #10b981, #059669);
+    }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .btn-blue { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+    .btn-ghost { background: rgba(255,255,255,0.08); border: 1px solid var(--border); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .wish-item {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
+    }
+    .wish-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--gold); margin-bottom: 4px; font-weight: 600; }
+    .wish-text { font-size: 14px; line-height: 1.4; color: #e2e8f0; }
+    .input, textarea, select {
+      width: 100%; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 12px; color: var(--text); font-size: 14px;
+      font-family: inherit; outline: none; margin-bottom: 10px;
+    }
+    .orn-picker { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .orn-chip {
+      font-size: 22px; padding: 6px 10px; border-radius: 12px;
+      background: rgba(255,255,255,0.06); border: 1px solid transparent; cursor: pointer;
+    }
+    .orn-chip.active { border-color: var(--gold); background: rgba(251, 191, 36, 0.16); }
+    .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .shop-card { background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 14px; padding: 12px; text-align: center; }
+    .shop-icon { font-size: 28px; margin-bottom: 4px; }
+    .shop-name { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    .tab-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(7, 12, 24, 0.92); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 8px 6px 10px; z-index: 10;
+    }
+    .tab-btn {
+      background: none; border: none; color: var(--muted); font-size: 11px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    }
+    .tab-btn span { font-size: 19px; }
+    .tab-btn.active { color: var(--gold); font-weight: 600; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; border: 1px solid var(--gold); color: #fff;
+      padding: 10px 16px; border-radius: 12px; font-size: 13px; z-index: 50;
+    }
+    .lb-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.04);
+      margin-bottom: 8px; font-size: 14px;
+    }
+    .quiz-opt {
+      width: 100%; text-align: left; background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border); color: var(--text); border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 8px; cursor: pointer; font-size: 14px;
+    }
+    .quiz-opt:hover { border-color: var(--gold); }
+  </style>
+</head>
+<body>
+  <canvas id="snowCanvas"></canvas>
+  <div id="toast" class="toast hidden"></div>
+
+  <div class="container">
+    <!-- Brauzerda kirganlar uchun Telegram Login kartasi -->
+    <div id="webLoginCard" class="glass hidden" style="text-align:center;">
+      <div style="font-weight:700; font-size:15px; margin-bottom:6px;">✈️ Telegram orqali kirish</div>
+      <div style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+        O'z archangizni yaratish, bezak sotib olish va tilaklarni boshqarish uchun Telegram hisobingiz bilan kiring:
+      </div>
+      <div id="tgWidgetContainer" style="display:flex; justify-content:center;"></div>
+    </div>
+
+    <div class="glass topbar">
+      <div>
+        <div class="user-name" id="headerName">🎄 Tilak Archasi</div>
+        <div class="user-level" id="headerLevel">Yuklanmoqda...</div>
+      </div>
+      <div class="snow-pill" id="snowBalance">0 ❄️</div>
+    </div>
+
+    <div class="countdown" id="countdownBox">⏳ 2027-yilgacha hisoblanmoqda...</div>
+
+    <!-- TAB 1: ARCHA -->
+    <div id="tab-tree">
+      <div class="glass">
+        <div class="tree-stage">
+          <svg class="tree-svg" viewBox="0 0 220 260">
+            <rect x="96" y="218" width="28" height="32" rx="4" fill="#78350f"/>
+            <polygon id="tri3" points="110,105 25,222 195,222" fill="#065f46"/>
+            <polygon id="tri2" points="110,60 40,162 180,162" fill="#047857"/>
+            <polygon id="tri1" points="110,20 58,104 162,104" fill="#10b981"/>
+            <text x="110" y="22" text-anchor="middle" font-size="24" id="treeTopStar">⭐</text>
+          </svg>
+          <div id="ornamentsLayer"></div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box"><div class="stat-val" id="statOrnaments">0</div><div class="stat-lbl">Bezaklar</div></div>
+          <div class="stat-box"><div class="stat-val" id="statWishes">0</div><div class="stat-lbl">Tilaklar</div></div>
+          <div class="stat-box"><div class="stat-val" id="statStyle">Klassik</div><div class="stat-lbl">Fason</div></div>
+        </div>
+
+        <div class="btn-row" id="ownerActions">
+          <button class="btn" onclick="shareMyTree()">📤 Do'stlarga yuborish</button>
+          <button class="btn btn-gold" onclick="claimDaily()">🎲 Kunlik Bonus</button>
+        </div>
+
+        <div id="friendActions" class="hidden" style="margin-top:10px;">
+          <button id="btnPlayQuiz" class="btn btn-gold hidden" style="margin-bottom:8px;" onclick="startMiniQuiz()">🧩 Viktorinani yechish (+bezak)</button>
+          <button class="btn btn-blue" onclick="switchToMyTree()">🎄 O'z archamga qaytish</button>
+        </div>
+      </div>
+
+      <!-- Mini App Viktorina bloki -->
+      <div id="quizBox" class="glass hidden">
+        <div style="font-weight:700; margin-bottom:8px;" id="quizTitle">🧩 Viktorina</div>
+        <div id="quizQuestion" style="font-size:14px; margin-bottom:10px;"></div>
+        <div id="quizOptions"></div>
+      </div>
+
+      <!-- Tilak qoldirish formasi -->
+      <div class="glass">
+        <div style="font-weight:700; margin-bottom:8px;" id="wishFormTitle">💌 Archaga tilak va bezak osish</div>
+        <div class="orn-picker">
+          <span class="orn-chip active" onclick="selectOrn(this, '🎁')">🎁</span>
+          <span class="orn-chip" onclick="selectOrn(this, '❤️')">❤️</span>
+          <span class="orn-chip" onclick="selectOrn(this, '🔔')">🔔</span>
+          <span class="orn-chip" onclick="selectOrn(this, '🍊')">🍊</span>
+          <span class="orn-chip" onclick="selectOrn(this, '🌟')">🌟</span>
+          <span class="orn-chip" onclick="selectOrn(this, '🧸')">🧸</span>
+        </div>
+        <textarea id="wishInput" rows="2" placeholder="Yangi yil tilagingizni yozing..."></textarea>
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); margin-bottom:10px;">
+          <input type="checkbox" id="anonCheck" /> 🎭 Anonim (ismim ko'rinmasin)
+        </label>
+        <button class="btn" onclick="submitWish()">✨ Bezak va Tilakni Osish</button>
+      </div>
+
+      <div class="glass">
+        <div style="font-weight:700; margin-bottom:10px;">📜 So'nggi tilaklar</div>
+        <div id="wishesList"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: DO'KON -->
+    <div id="tab-shop" class="hidden">
+      <div class="glass">
+        <div style="font-weight:700; margin-bottom:10px;">🎨 Archa Fasonlari (20 ❄️)</div>
+        <div class="shop-grid">
+          <div class="shop-card"><div class="shop-icon">🎄</div><div class="shop-name">Klassik</div><button class="btn btn-ghost" onclick="buyStyle('classic')">Bepul</button></div>
+          <div class="shop-card"><div class="shop-icon">❄️</div><div class="shop-name">Qorli Archa</div><button class="btn btn-blue" onclick="buyStyle('snowy')">20 ❄️</button></div>
+          <div class="shop-card"><div class="shop-icon">✨</div><div class="shop-name">Oltin Archa</div><button class="btn btn-gold" onclick="buyStyle('golden')">20 ❄️</button></div>
+          <div class="shop-card"><div class="shop-icon">💠</div><div class="shop-name">Kiber Archa</div><button class="btn" onclick="buyStyle('cyber')">20 ❄️</button></div>
+        </div>
+      </div>
+
+      <div class="glass">
+        <div style="font-weight:700; margin-bottom:10px;">✨ Maxsus Bezaklar</div>
+        <div class="shop-grid">
+          <div class="shop-card"><div class="shop-icon">🕯️</div><div class="shop-name">Shamchiroq</div><button class="btn" onclick="buyOrn('🕯️')">10 ❄️</button></div>
+          <div class="shop-card"><div class="shop-icon">🎀</div><div class="shop-name">Bantik</div><button class="btn" onclick="buyOrn('🎀')">15 ❄️</button></div>
+          <div class="shop-card"><div class="shop-icon">💎</div><div class="shop-name">Olmos</div><button class="btn btn-blue" onclick="buyOrn('💎')">35 ❄️</button></div>
+          <div class="shop-card"><div class="shop-icon">🌟</div><div class="shop-name">Oltin Yulduz</div><button class="btn btn-gold" onclick="buyOrn('🌟')">50 ❄️</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: AI STUDIYA -->
+    <div id="tab-ai" class="hidden">
+      <div class="glass">
+        <div style="font-weight:700; margin-bottom:8px;">🔮 2027-yil Bashorati</div>
+        <button class="btn btn-gold" onclick="getAiPrediction()">✨ Bashoratni ko'rish</button>
+        <div id="aiPredictOut" class="wish-item hidden" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="glass">
+        <div style="font-weight:700; margin-bottom:8px;">✍️ AI Tabrik Yasash</div>
+        <input class="input" id="greetName" placeholder="Kimga? (masalan: Sardor)" />
+        <select id="greetCat">
+          <option value="dost">🤝 Do'stga (samimiy/hazil)</option>
+          <option value="otaona">👨‍👩‍👧 Ota-onaga (hurmat bilan)</option>
+          <option value="sevgi">❤️ Sevgan insonga</option>
+          <option value="rasmiy">💼 Ustoz / Hamkasbga (rasmiy)</option>
+        </select>
+        <button class="btn" onclick="getAiGreeting()">🎁 Tabrik yaratish</button>
+        <div id="aiGreetOut" class="wish-item hidden" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <!-- TAB 4: REYTING -->
+    <div id="tab-top" class="hidden">
+      <div class="glass">
+        <div style="font-weight:700; margin-bottom:10px;">🏆 Eng Chiroyli Archalar (TOP 10)</div>
+        <div id="leaderboardList">Yuklanmoqda...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="openTab('tree', this)"><span>🎄</span>Archa</button>
+    <button class="tab-btn" onclick="openTab('shop', this)"><span>🎁</span>Do'kon</button>
+    <button class="tab-btn" onclick="openTab('ai', this)"><span>✨</span>AI Studiya</button>
+    <button class="tab-btn" onclick="openTab('top', this)"><span>🏆</span>Reyting</button>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let sessionToken = localStorage.getItem('tilak_token') || '';
+    let myId = localStorage.getItem('tilak_uid') || '';
+    let myName = localStorage.getItem('tilak_name') || 'Mehmon';
+
+    let startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || urlParams.get('startapp') || '';
+    let activeTreeId = '';
+    if (startParam.indexOf('tree_') === 0) {
+      activeTreeId = startParam.slice(5);
+    }
+
+    let selectedOrn = '🎁';
+    let quizState = null;
+
+    const STYLE_COLORS = {
+      classic: ['#10b981', '#047857', '#065f46', '⭐', 'Klassik'],
+      snowy:   ['#bae6fd', '#38bdf8', '#0284c7', '🌟', 'Qorli'],
+      golden:  ['#fde68a', '#f59e0b', '#b45309', '👑', 'Oltin'],
+      cyber:   ['#a5f3fc', '#06b6d4', '#1e3a8a', '⚡', 'Kiber']
+    };
+
+    const ORN_POSITIONS = [
+      { left: '48%', top: '26%' }, { left: '41%', top: '42%' }, { left: '56%', top: '44%' },
+      { left: '34%', top: '58%' }, { left: '49%', top: '57%' }, { left: '63%', top: '60%' },
+      { left: '29%', top: '74%' }, { left: '43%', top: '76%' }, { left: '57%', top: '75%' },
+      { left: '70%', top: '73%' }
+    ];
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(function () { el.classList.add('hidden'); }, 2600);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function authHeaders() {
+      const h = { 'Content-Type': 'application/json' };
+      if (sessionToken) h['Authorization'] = 'Bearer ' + sessionToken;
+      return h;
+    }
+
+    // Telegram Mini App yoki Brauzer Login Widget orqali kirish
+    async function initAuth() {
+      if (tg && tg.initData) {
+        try {
+          const res = await fetch('/api/auth/webapp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData: tg.initData })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            sessionToken = data.token;
+            myId = data.userId;
+            myName = data.name;
+            localStorage.setItem('tilak_token', sessionToken);
+            localStorage.setItem('tilak_uid', myId);
+            localStorage.setItem('tilak_name', myName);
+          }
+        } catch (e) {}
+      }
+
+      if (!sessionToken) {
+        // Brauzerda kirish uchun Telegram Login Widget yuklaymiz
+        try {
+          const cfgRes = await fetch('/api/config');
+          const cfg = await cfgRes.json();
+          if (cfg.ok && cfg.botUsername) {
+            document.getElementById('webLoginCard').classList.remove('hidden');
+            const s = document.createElement('script');
+            s.async = true;
+            s.src = 'https://telegram.org/js/telegram-widget.js?22';
+            s.setAttribute('data-telegram-login', cfg.botUsername);
+            s.setAttribute('data-size', 'large');
+            s.setAttribute('data-radius', '12');
+            s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+            s.setAttribute('data-request-access', 'write');
+            document.getElementById('tgWidgetContainer').appendChild(s);
+          }
+        } catch (e) {}
+      }
+
+      if (!activeTreeId && myId) activeTreeId = myId;
+      if (activeTreeId) {
+        loadTree();
+      } else {
+        document.getElementById('headerLevel').textContent = 'Kirish kutilmoqda';
+      }
+    }
+
+    window.onTelegramAuth = async function (user) {
+      const res = await fetch('/api/auth/widget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(user)
+      });
+      const data = await res.json();
+      if (!data.ok) return showToast(data.error || 'Kirishda xatolik');
+      sessionToken = data.token;
+      myId = data.userId;
+      myName = data.name;
+      localStorage.setItem('tilak_token', sessionToken);
+      localStorage.setItem('tilak_uid', myId);
+      localStorage.setItem('tilak_name', myName);
+      document.getElementById('webLoginCard').classList.add('hidden');
+      if (!activeTreeId) activeTreeId = myId;
+      showToast('✅ Xush kelibsiz, ' + myName + '!');
+      loadTree();
+    };
+
+    function openTab(tabName, btn) {
+      ['tree', 'shop', 'ai', 'top'].forEach(function (t) {
+        document.getElementById('tab-' + t).classList.add('hidden');
+      });
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+      if (btn) btn.classList.add('active');
+      if (tabName === 'top') loadLeaderboard();
+    }
+
+    function selectOrn(el, icon) {
+      selectedOrn = icon;
+      document.querySelectorAll('.orn-chip').forEach(function (c) { c.classList.remove('active'); });
+      el.classList.add('active');
+    }
+
+    async function loadTree() {
+      if (!activeTreeId) return;
+      const isSelf = activeTreeId === myId;
+      try {
+        const res = await fetch('/api/tree/' + encodeURIComponent(activeTreeId));
+        const data = await res.json();
+        if (!data.ok) {
+          showToast(data.error || 'Archa topilmadi');
+          return;
+        }
+        renderTreeUI(data.user, isSelf);
+      } catch (e) {
+        showToast('Server bilan aloqa xatosi');
+      }
+    }
+
+    function renderTreeUI(u, isSelf) {
+      document.getElementById('headerName').textContent = (isSelf ? '🎄 Mening Archam' : '🎄 ' + u.name + ' Archasi');
+      document.getElementById('headerLevel').textContent = u.level.level + '-bosqich · ' + u.level.title;
+      document.getElementById('snowBalance').textContent = u.snowflakes + ' ❄️';
+      document.getElementById('statOrnaments').textContent = u.ornaments.length;
+      document.getElementById('statWishes').textContent = u.wishes.length;
+
+      const sc = STYLE_COLORS[u.treeStyle] || STYLE_COLORS.classic;
+      document.getElementById('tri1').setAttribute('fill', sc[0]);
+      document.getElementById('tri2').setAttribute('fill', sc[1]);
+      document.getElementById('tri3').setAttribute('fill', sc[2]);
+      document.getElementById('treeTopStar').textContent = sc[3];
+      document.getElementById('statStyle').textContent = sc[4];
+
+      document.getElementById('ownerActions').classList.toggle('hidden', !isSelf);
+      document.getElementById('friendActions').classList.toggle('hidden', isSelf || !myId);
+      document.getElementById('btnPlayQuiz').classList.toggle('hidden', isSelf || !u.hasQuiz);
+      document.getElementById('wishFormTitle').textContent = isSelf
+        ? '💌 O\'z archangizga tilak/niyat yozish'
+        : '💌 ' + u.name + 'ning archasiga tilak osish';
+
+      const layer = document.getElementById('ornamentsLayer');
+      layer.innerHTML = '';
+      u.ornaments.slice(-10).forEach(function (icon, idx) {
+        const pos = ORN_POSITIONS[idx % ORN_POSITIONS.length];
+        const node = document.createElement('div');
+        node.className = 'ornament-node';
+        node.textContent = icon;
+        node.style.left = pos.left;
+        node.style.top = pos.top;
+        node.style.animationDelay = (idx * 0.25) + 's';
+        node.onclick = function () { showToast('Bezak: ' + icon); };
+        layer.appendChild(node);
+      });
+
+      const listEl = document.getElementById('wishesList');
+      if (!u.wishes || u.wishes.length === 0) {
+        listEl.innerHTML = '<div style="font-size:13px; color:var(--muted);">Hozircha tilaklar yo\'q. Birinchi bo\'lib yozing! ✨</div>';
+      } else {
+        listEl.innerHTML = u.wishes.map(function (w) {
+          const sender = w.isAnon ? '🎭 Anonim do\'st' : '👤 ' + escapeHtml(w.fromName);
+          return '<div class="wish-item">' +
+            '<div class="wish-head"><span>' + escapeHtml(w.ornament || '🎁') + ' ' + sender + '</span></div>' +
+            '<div class="wish-text">' + escapeHtml(w.text) + '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+
+    function switchToMyTree() {
+      if (!myId) return showToast('Avval Telegram orqali kiring');
+      activeTreeId = myId;
+      document.getElementById('quizBox').classList.add('hidden');
+      loadTree();
+    }
+
+    // Mini App ichida Viktorina
+    async function startMiniQuiz() {
+      const res = await fetch('/api/quiz/' + encodeURIComponent(activeTreeId));
+      const data = await res.json();
+      if (!data.ok) return showToast(data.error || 'Viktorina topilmadi');
+
+      quizState = { questions: data.questions, index: 0, answers: [] };
+      document.getElementById('quizBox').classList.remove('hidden');
+      document.getElementById('quizTitle').textContent = '🧩 ' + data.ownerName + ' haqida viktorina';
+      renderQuizStep();
+    }
+
+    function renderQuizStep() {
+      const q = quizState.questions[quizState.index];
+      document.getElementById('quizQuestion').textContent = (quizState.index + 1) + '/' + quizState.questions.length + ': ' + q.question;
+      const optsEl = document.getElementById('quizOptions');
+      optsEl.innerHTML = '';
+      q.options.forEach(function (opt, idx) {
+        const b = document.createElement('button');
+        b.className = 'quiz-opt';
+        b.textContent = opt;
+        b.onclick = function () { answerQuizStep(idx); };
+        optsEl.appendChild(b);
+      });
+    }
+
+    async function answerQuizStep(optIdx) {
+      quizState.answers.push(optIdx);
+      quizState.index += 1;
+      if (quizState.index < quizState.questions.length) {
+        return renderQuizStep();
+      }
+
+      const res = await fetch('/api/quiz/' + encodeURIComponent(activeTreeId) + '/submit', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ answers: quizState.answers, playerName: myName })
+      });
+      const data = await res.json();
+      document.getElementById('quizBox').classList.add('hidden');
+      if (data.ok) {
+        showToast('🏁 Natija: ' + data.score + '/' + data.total + '! Bezak qo\'shildi!');
+        loadTree();
+      }
+    }
+
+    async function submitWish() {
+      if (!activeTreeId) return showToast('Avval Telegram orqali kiring');
+      const text = document.getElementById('wishInput').value.trim();
+      const isAnon = document.getElementById('anonCheck').checked;
+      if (!text) return showToast('Avval tilak matnini yozing!');
+
+      const res = await fetch('/api/wish', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          targetId: activeTreeId,
+          fromName: myName,
+          ornament: selectedOrn,
+          text: text,
+          isAnon: isAnon
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) return showToast(data.error || 'Xatolik');
+
+      document.getElementById('wishInput').value = '';
+      showToast('✅ Tilak va ' + selectedOrn + ' bezak osildi!');
+      loadTree();
+    }
+
+    async function claimDaily() {
+      const res = await fetch('/api/daily', { method: 'POST', headers: authHeaders() });
+      const data = await res.json();
+      if (!data.ok) return showToast('⏳ ' + data.error);
+      showToast('🎉 +' + data.rewardSnow + ' ❄️ va ' + data.ornament + ' olindi!');
+      loadTree();
+    }
+
+    async function buyStyle(style) {
+      const res = await fetch('/api/shop/style', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ style: style })
+      });
+      const data = await res.json();
+      if (!data.ok) return showToast(data.error || 'Xatolik');
+      showToast('🎨 Fason yangilandi!');
+      loadTree();
+    }
+
+    async function buyOrn(icon) {
+      const res = await fetch('/api/shop/ornament', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ icon: icon })
+      });
+      const data = await res.json();
+      if (!data.ok) return showToast(data.error || 'Xatolik');
+      showToast('✨ ' + icon + ' archangizga osildi!');
+      loadTree();
+    }
+
+    async function getAiPrediction() {
+      const box = document.getElementById('aiPredictOut');
+      box.classList.remove('hidden');
+      box.textContent = '🔮 Yulduzlar o\'qilmoqda...';
+      const res = await fetch('/api/ai/predict', { method: 'POST', headers: authHeaders() });
+      const data = await res.json();
+      box.textContent = data.text || data.error || 'Xatolik';
+    }
+
+    async function getAiGreeting() {
+      const targetName = document.getElementById('greetName').value.trim() || 'Do\'stim';
+      const category = document.getElementById('greetCat').value;
+      const box = document.getElementById('aiGreetOut');
+      box.classList.remove('hidden');
+      box.textContent = '✨ Tabrik yozilmoqda...';
+      const res = await fetch('/api/ai/greeting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: category, targetName: targetName })
+      });
+      const data = await res.json();
+      box.textContent = data.text || data.error || 'Xatolik';
+    }
+
+    async function loadLeaderboard() {
+      const el = document.getElementById('leaderboardList');
+      const res = await fetch('/api/leaderboard');
+      const data = await res.json();
+      if (!data.ok || !data.list.length) { el.textContent = 'Hozircha bo\'sh.'; return; }
+      const medals = ['🥇', '🥈', '🥉'];
+      el.innerHTML = data.list.map(function (item, idx) {
+        const m = medals[idx] || (idx + 1) + '.';
+        return '<div class="lb-row">' +
+          '<span>' + m + ' <b>' + escapeHtml(item.name) + '</b></span>' +
+          '<span style="color:var(--gold)">' + item.ornamentCount + ' ✨ / ' + item.wishCount + ' 💌</span>' +
+        '</div>';
+      }).join('');
+    }
+
+    function shareMyTree() {
+      const url = window.location.origin + '/?startapp=tree_' + (myId || activeTreeId);
+      const link = 'https://t.me/share/url?url=' + encodeURIComponent(url) +
+        '&text=' + encodeURIComponent('🎄 Mening Tilak Archamni bezang va Yangi yil tilagi yozing!');
+      if (tg) tg.openTelegramLink(link);
+      else if (navigator.clipboard) { navigator.clipboard.writeText(url); showToast('Havola nusxalandi!'); }
+    }
+
+    function updateCountdown() {
+      const now = new Date();
+      const nextYear = now.getFullYear() + 1;
+      const diff = new Date(nextYear, 0, 1, 0, 0, 0) - now;
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff / 3600000) % 24);
+      const m = Math.floor((diff / 60000) % 60);
+      const s = Math.floor((diff / 1000) % 60);
+      document.getElementById('countdownBox').textContent =
+        '⏳ ' + nextYear + '-yilgacha: ' + d + ' kun ' + h + ' soat ' + m + ' daq ' + s + ' son';
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+
+    (function initSnow() {
+      const canvas = document.getElementById('snowCanvas');
+      const ctx = canvas.getContext('2d');
+      let w = canvas.width = window.innerWidth;
+      let h = canvas.height = window.innerHeight;
+      window.addEventListener('resize', function () { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; });
+      const flakes = [];
+      for (let i = 0; i < 45; i++) {
+        flakes.push({ x: Math.random() * w, y: Math.random() * h, r: 1.5 + Math.random() * 2.5, s: 0.6 + Math.random() * 1.4 });
+      }
+      function draw() {
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          ctx.moveTo(f.x, f.y);
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          f.y += f.s;
+          f.x += Math.sin(f.y * 0.015) * 0.4;
+          if (f.y > h) { f.y = -5; f.x = Math.random() * w; }
+        }
+        ctx.fill();
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    initAuth();
+  </script>
+</body>
+</html>

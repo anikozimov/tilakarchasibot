@@ -1,3 +1,4 @@
+require('dns').setDefaultResultOrder('ipv4first');
 require('dotenv').config();
 const db = require('./src/db');
 const { createBot } = require('./src/botApp');
